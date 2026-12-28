@@ -42,7 +42,7 @@ label{display:flex;flex-direction:column;gap:4px;color:var(--mute)}
 </head>
 <body>
 <main>
-<header><span>გიორგი</span><span id="clock"></span></header>
+<header><span>გიორგი 2</span><span id="clock"></span></header>
 <nav id="nav" role="tablist"></nav>
 
 <section id="home">
@@ -109,7 +109,10 @@ function link(url){let host;try{host=new URL(url).hostname}catch(e){return}const
 function unlock(){
   player=player||new (window.AudioContext||window.webkitAudioContext)();
   player.resume();
+  session("playback");
+  const o=player.createBufferSource();o.buffer=player.createBuffer(1,1,22050);o.connect(player.destination);o.start();
 }
+function session(type){try{if(navigator.audioSession)navigator.audioSession.type=type}catch(e){}}
 document.addEventListener("click",unlock);
 function hush(){try{source?.stop()}catch(e){}source=null}
 function azure(){
@@ -125,15 +128,17 @@ function speak(text){
   const c=azure();if(!c)return;
   const synth=new SpeechSDK.SpeechSynthesizer(c,null);
   const ssml='<speak version="1.0" xmlns="http://www.w3.org/2001/10/synthesis" xml:lang="ka-GE"><voice name="ka-GE-GiorgiNeural"><prosody pitch="'+Math.round((cfg.pitch-1)*40)+'%" rate="'+Math.round((cfg.rate-1)*100)+'%">'+esc(text)+'</prosody></voice></speak>';
-  const fail=()=>{synth.close();state("","ხმა ვერ მოვიდა. შეამოწმეთ გასაღები და რეგიონი")};
+  const fail=why=>{synth.close();state("","ხმა ვერ მოვიდა: "+String(why?.errorDetails||why?.message||why).slice(0,200))};
   synth.speakSsmlAsync(ssml,async res=>{
-    if(res.reason!==SpeechSDK.ResultReason.SynthesizingAudioCompleted){fail();return}
+    if(res.reason!==SpeechSDK.ResultReason.SynthesizingAudioCompleted){fail(res);return}
     synth.close();unlock();
-    const audio=await player.decodeAudioData(res.audioData.slice(0));
+    let audio;
+    try{audio=await player.decodeAudioData(res.audioData.slice(0))}catch(e){state("","აუდიო ვერ გაიშალა: "+e.message);return}
+    if(player.state!=="running"){state("","ხმა დაბლოკილია, დააჭირეთ „ხმის შემოწმებას“");}
     hush();source=player.createBufferSource();source.buffer=audio;source.connect(player.destination);
     const mine=source;
     mine.onended=()=>{if(source===mine){source=null;if(!rec&&!busy)state("")}};
-    state("talk");mine.start();
+    state("talk","ვლაპარაკობ ("+Math.round(audio.duration)+" წმ, "+player.state+")");mine.start();
   },fail);
 }
 function say(text){add(text);speak(text)}
@@ -186,10 +191,10 @@ $("weather").onclick=()=>{unlock();weather()};
 $("stop").onclick=()=>{on=false;hush();state("")};
 $("core").onclick=()=>{
   if(rec)return;
-  unlock();hush();
+  unlock();hush();session("play-and-record");
   const c=azure();if(!c)return;
   rec=new SpeechSDK.SpeechRecognizer(c,SpeechSDK.AudioConfig.fromDefaultMicrophoneInput());
-  const done=()=>{rec.close();rec=null};
+  const done=()=>{rec.close();rec=null;session("playback")};
   state("listen");
   rec.recognizeOnceAsync(res=>{
     done();
