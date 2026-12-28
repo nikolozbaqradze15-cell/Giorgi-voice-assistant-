@@ -1,0 +1,228 @@
+<!doctype html>
+<html lang="ka">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<style>*{box-sizing:border-box}body{margin:0;min-height:100vh}[hidden]{display:none!important}</style>
+<title>გიორგი</title>
+<style>
+/* HUD: tabs, reactor core, stat tiles; one column for phones */
+:root{color-scheme:dark;--bg:#061a2c;--panel:#0a2741;--line:#1d5478;--fg:#e2f6ff;--mute:#82afc9;--arc:#35d6ff}
+body{background:var(--bg);color:var(--fg);font-family:system-ui,sans-serif;font-size:15px}
+main{max-width:480px;margin:auto;padding-block:14px 30px;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));display:flex;flex-direction:column;gap:12px}
+header{display:flex;justify-content:space-between;align-items:center;letter-spacing:.3em;color:var(--arc);font-weight:700}
+#clock{letter-spacing:0;font-size:26px;font-variant-numeric:tabular-nums;color:var(--fg)}
+nav{display:flex;gap:6px;overflow-x:auto}
+button,input,select{font:inherit;font-size:16px;color:var(--fg);background:var(--panel);border:1px solid var(--line);border-radius:6px;padding:9px 12px}
+nav button{white-space:nowrap;font-size:14px}
+button[aria-selected=true]{border-color:var(--arc);color:var(--arc)}
+section,.list{display:flex;flex-direction:column;gap:10px}
+.box{background:var(--panel);border:1px solid var(--line);border-radius:6px;padding:10px 12px;overflow-wrap:anywhere;margin:0}
+a.box{color:var(--arc);font-weight:700}
+.me{border-color:var(--arc);margin-left:30px}
+#core{width:min(76vw,300px);aspect-ratio:1;margin:auto;padding:0;border:0;background:none;color:var(--arc);border-radius:50%}
+#core svg{width:100%;height:100%;fill:none;stroke:currentColor}
+#core g{transform-origin:100px 100px;animation:spin 18s linear infinite}
+#core g.r{animation-direction:reverse;animation-duration:11s}
+#core[data-s=listen] g{animation-duration:4s}
+#core[data-s=think]{color:#ffbe32}
+#core[data-s=think] g{animation-duration:2s}
+#core[data-s=talk] .eye{animation:beat .45s ease-in-out infinite alternate}
+@keyframes spin{to{transform:rotate(360deg)}}
+@keyframes beat{to{transform:scale(1.25)}}
+@media(prefers-reduced-motion:reduce){#core *{animation:none!important}}
+#status{text-align:center;color:var(--arc);margin:0;min-height:1.4em}
+.row{display:flex;gap:8px;flex-wrap:wrap}
+.row>*{flex:1;min-width:0}
+.tiles>*{text-align:center;min-width:80px}
+.tiles b{display:block;font-size:20px;color:var(--arc)}
+label{display:flex;flex-direction:column;gap:4px;color:var(--mute)}
+</style>
+</head>
+<body>
+<main>
+<header><span>გიორგი</span><span id="clock"></span></header>
+<nav id="nav" role="tablist"></nav>
+
+<section id="home">
+<button id="core" type="button" aria-label="ლაპარაკი"><svg viewBox="0 0 200 200">
+<g><circle cx="100" cy="100" r="96" stroke-width="1.5" stroke-dasharray="120 30 60 20"/><circle cx="100" cy="100" r="88" stroke-width="5" stroke-dasharray="1.5 6" opacity=".6"/></g>
+<g class="r"><circle cx="100" cy="100" r="76" stroke-width="4" stroke-dasharray="90 24 40 24"/><circle cx="100" cy="100" r="66" stroke-width="1"/></g>
+<g><circle cx="100" cy="100" r="48" stroke-width="15" stroke-dasharray="26 11.7" opacity=".75"/></g>
+<g class="eye"><circle cx="100" cy="100" r="27" stroke-width="3"/><circle cx="100" cy="100" r="15" fill="currentColor"/><circle cx="100" cy="100" r="6" fill="#fff" stroke="none"/></g>
+</svg></button>
+<p id="status"></p>
+<div class="row"><button id="start">▶ ჩართვა</button><button id="weather">ამინდი</button><button id="stop">■ გაჩუმდი</button></div>
+<div class="row tiles"><div class="box"><b id="batt">—</b>ბატარეა</div><div class="box"><b id="count">0</b>კითხვა</div><div class="box"><b id="up">0</b>წუთი</div></div>
+<form id="f" class="row"><input id="q" placeholder="ჩაწერეთ ბრძანება" autocomplete="off"><button style="flex:none">გაგზავნა</button></form>
+<div id="log" class="list" aria-live="polite"></div>
+</section>
+
+<section id="tools" hidden>
+<div class="box">ტაიმერი</div>
+<div class="row"><button data-min="1">1 წთ</button><button data-min="5">5 წთ</button><button data-min="10">10 წთ</button><button data-min="30">30 წთ</button></div>
+<div class="box">სწრაფი ბრძანებები</div>
+<div class="row"><button data-ask="დღის მთავარი სიახლეები მითხარი">სიახლეები</button><button data-ask="ლარის კურსი დოლართან და ევროსთან">კურსი</button><button data-ask="მომიყევი ხუმრობა">ხუმრობა</button><button data-ask="მირჩიე რა მოვამზადო">რა ვჭამო</button></div>
+</section>
+
+<section id="teach" hidden>
+<div class="box">ასწავლეთ საკუთარი ბრძანება: რას იტყვით და რა გიპასუხოთ (ან ბმული).</div>
+<form id="tf" class="row"><input id="tk" placeholder="ფრაზა" required><input id="tv" placeholder="პასუხი ან https://…" required><button>დამატება</button></form>
+<div id="taught" class="list"></div>
+</section>
+
+<section id="hist" hidden><button id="clear">ისტორიის წაშლა</button><div id="histlist" class="list"></div></section>
+
+<section id="set" hidden>
+<label>როგორ მოგმართოთ<input id="name"></label>
+<label>ქალაქი (ინგლისურად)<input id="city"></label>
+<label>ფერი<select id="color"><option value="#35d6ff">ლურჯი</option><option value="#ffbe32">ოქროსფერი</option><option value="#4dff9a">მწვანე</option><option value="#ff6b6b">წითელი</option></select></label>
+<label>Azure Speech გასაღები<input id="key" type="password" autocomplete="off"></label>
+<label>Azure რეგიონი (მაგ. westeurope)<input id="region" autocapitalize="off"></label>
+<label>Claude API გასაღები (არასავალდებულო, ფასიანი)<input id="ai" type="password" autocomplete="off"></label>
+<label>ხმის ტონი (დაბალი უფრო ბოხია)<input id="pitch" type="range" min=".3" max="1.5" step=".1"></label>
+<label>საუბრის სიჩქარე<input id="rate" type="range" min=".6" max="1.6" step=".1"></label>
+<label>თვითონ ილაპარაკოს<select id="auto"><option value="0">არა</option><option value="5">ყოველ 5 წუთში</option><option value="15">ყოველ 15 წუთში</option><option value="30">ყოველ 30 წუთში</option></select></label>
+<button id="test">ხმის შემოწმება</button>
+</section>
+</main>
+<script src="https://cdn.jsdelivr.net/npm/microsoft-cognitiveservices-speech-sdk@1.40.0/distrib/browser/microsoft.cognitiveservices.speech.sdk.bundle-min.js"></script>
+<script>
+const $=id=>document.getElementById(id);
+const load=(k,d)=>{try{return JSON.parse(localStorage.getItem(k))??d}catch(e){return d}};
+const save=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}};
+const cfg={name:"ბატონო",city:"Tbilisi",key:"",region:"westeurope",ai:"",color:"#35d6ff",pitch:.7,rate:1,auto:"5",...load("cfg",{})};
+let taught=load("taught",[]),hist=load("hist",[]),chat=[],count=0,busy=false,rec=null,player=null,source=null,battery=null,last=Date.now(),on=false;
+const started=Date.now();
+const tabs={home:"მთავარი",tools:"ხელსაწყოები",teach:"სწავლება",hist:"ისტორია",set:"პარამეტრები"};
+function show(id){for(const k in tabs){$(k).hidden=k!==id;$("tab-"+k).setAttribute("aria-selected",k===id)}}
+for(const k in tabs){const b=document.createElement("button");b.id="tab-"+k;b.setAttribute("role","tab");b.textContent=tabs[k];b.onclick=()=>show(k);$("nav").append(b)}
+show("home");
+
+function state(s,text){$("core").dataset.s=s;$("status").textContent=text||{listen:"გისმენთ",think:"ვფიქრობ",talk:"ვლაპარაკობ"}[s]||"მზად ვარ, დააჭირეთ რგოლს"}
+function el(tag,text,cls){const e=document.createElement(tag);e.textContent=text;e.className=cls;return e}
+function drawHist(){$("histlist").replaceChildren(...hist.map(t=>el("p",t,"box")))}
+function add(text,cls=""){if(!cfg.key)$("log").prepend(el("p",text,"box "+cls));while($("log").children.length>8)$("log").lastChild.remove();hist.unshift((cls?"თქვენ: ":"გიორგი: ")+text);hist=hist.slice(0,60);save("hist",hist);drawHist()}
+function link(url){let host;try{host=new URL(url).hostname}catch(e){return}const a=el("a","გახსნა: "+host+" ↗","box");a.href=url;a.target="_blank";a.rel="noopener";$("log").prepend(a)}
+
+function unlock(){
+  player=player||new (window.AudioContext||window.webkitAudioContext)();
+  player.resume();
+}
+document.addEventListener("click",unlock);
+function hush(){try{source?.stop()}catch(e){}source=null}
+function azure(){
+  if(!window.SpeechSDK){state("","ხმის ბიბლიოთეკა ვერ ჩაიტვირთა");return null}
+  if(!cfg.key){state("","პარამეტრებში ჩაწერეთ Azure გასაღები");return null}
+  const c=SpeechSDK.SpeechConfig.fromSubscription(cfg.key,cfg.region);
+  c.speechRecognitionLanguage="ka-GE";c.speechSynthesisVoiceName="ka-GE-GiorgiNeural";
+  return c;
+}
+const esc=t=>t.replace(/[<>&]/g,m=>({"<":"&lt;",">":"&gt;","&":"&amp;"}[m]));
+function speak(text){
+  last=Date.now();
+  const c=azure();if(!c)return;
+  const synth=new SpeechSDK.SpeechSynthesizer(c,null);
+  const ssml='<speak version="1.0" xmlns="http://www.w3.org/2001/10/synthesis" xml:lang="ka-GE"><voice name="ka-GE-GiorgiNeural"><prosody pitch="'+Math.round((cfg.pitch-1)*40)+'%" rate="'+Math.round((cfg.rate-1)*100)+'%">'+esc(text)+'</prosody></voice></speak>';
+  const fail=()=>{synth.close();state("","ხმა ვერ მოვიდა. შეამოწმეთ გასაღები და რეგიონი")};
+  synth.speakSsmlAsync(ssml,async res=>{
+    if(res.reason!==SpeechSDK.ResultReason.SynthesizingAudioCompleted){fail();return}
+    synth.close();unlock();
+    const audio=await player.decodeAudioData(res.audioData.slice(0));
+    hush();source=player.createBufferSource();source.buffer=audio;source.connect(player.destination);
+    const mine=source;
+    mine.onended=()=>{if(source===mine){source=null;if(!rec&&!busy)state("")}};
+    state("talk");mine.start();
+  },fail);
+}
+function say(text){add(text);speak(text)}
+
+async function claude(messages,system){
+  const body={model:"claude-haiku-5-5",max_tokens:1000,system,messages};
+  const send=b=>fetch("https://api.anthropic.com/v1/messages",{method:"POST",headers:{"content-type":"application/json","x-api-key":cfg.ai,"anthropic-version":"2023-06-01","anthropic-dangerous-direct-browser-access":"true"},body:JSON.stringify(b)});
+  let res=await send({...body,tools:[{type:"web_search_20250305",name:"web_search",max_uses:2}]});
+  if(res.status===400)res=await send(body);
+  if(!res.ok)throw new Error(res.status);
+  return (await res.json()).content.filter(x=>x.type==="text").map(x=>x.text).join("");
+}
+async function ask(text,{shown=text}={}){
+  if(busy)return;
+  if(shown){add(shown,"me");$("count").textContent=++count}
+  if(!cfg.ai){say("ამ კითხვაზე საპასუხოდ პარამეტრებში AI გასაღებია საჭირო.");return}
+  busy=true;state("think");
+  chat.push({role:"user",content:text});
+  if(chat.length>7)chat=chat.slice(-7);
+  const rules="შენ ხარ გიორგი, კაცი ასისტენტი. მომხმარებელს მიმართე: "+cfg.name+". ქალაქი: "+cfg.city+". ახლა: "+new Date().toString()+". უპასუხე ქართულად, უბრალო ტექსტით, მოკლედ. ტელეფონს ვერ მართავ. თუ საიტის გახსნა ან ძებნა უნდათ, ბოლოს ცალკე ხაზზე დაწერე LINK: https://...";
+  try{
+    const answer=await claude(chat,rules);
+    chat.push({role:"assistant",content:answer});busy=false;
+    const links=[...answer.matchAll(/LINK:\s*(https:\/\/\S+)/g)].map(m=>m[1]);
+    say(answer.replace(/LINK:\s*\S+/g,"").trim()||"დააჭირეთ ბმულს.");
+    links.forEach(link);
+  }catch(e){chat.pop();busy=false;say("პასუხი ვერ მივიღე. შეამოწმეთ AI გასაღები და ბალანსი.")}
+}
+async function weather(prefix=""){
+  try{
+    const g=await (await fetch("https://geocoding-api.open-meteo.com/v1/search?count=1&name="+encodeURIComponent(cfg.city))).json();
+    const p=g.results[0];
+    const w=await (await fetch("https://api.open-meteo.com/v1/forecast?latitude="+p.latitude+"&longitude="+p.longitude+"&current=temperature_2m,weather_code&daily=temperature_2m_max,temperature_2m_min,precipitation_probability_max&timezone=auto&forecast_days=1")).json();
+    const t=Math.round(w.current.temperature_2m),c=w.current.weather_code,d=w.daily;
+    const sky=c===0?"მოწმენდილია":c<=3?"ღრუბლიანია":c<=48?"ნისლია":c<=67||(c>=80&&c<=82)?"წვიმს":c<=86?"თოვს":"ელჭექია";
+    say(prefix+"ახლა "+t+" გრადუსია და "+sky+". დღის მაქსიმუმი "+Math.round(d.temperature_2m_max[0])+", მინიმუმი "+Math.round(d.temperature_2m_min[0])+" გრადუსი. ნალექის ალბათობა "+d.precipitation_probability_max[0]+" პროცენტია. "+(t<10?"თბილად ჩაიცვით.":t<20?"მსუბუქი ქურთუკი გამოგადგებათ.":"მსუბუქად ჩაიცვით."));
+  }catch(e){say(prefix+"ამინდი ვერ მივიღე.")}
+}
+function handle(raw){
+  const text=raw.trim().replace(/^(გიორგი|ჯარვისი?|jarvis)[\s,!.]*/i,"");
+  if(!text){say("გისმენთ.");return}
+  const own=taught.find(c=>text.toLowerCase().includes(c.k.toLowerCase()));
+  if(own){add(text,"me");if(own.v.startsWith("https://")){say("დააჭირეთ ბმულს.");link(own.v)}else say(own.v);return}
+  ask(text);
+}
+
+const greet=()=>{const h=new Date().getHours();return (h<5?"ღამე მშვიდობისა":h<12?"დილა მშვიდობისა":h<18?"გამარჯობა":"საღამო მშვიდობისა")+", "+cfg.name+". "};
+$("start").onclick=()=>{unlock();if(!azure()){show("set");return}on=true;navigator.wakeLock?.request("screen").catch(()=>{});weather(greet()+"მე გიორგი ვარ. ")};
+$("weather").onclick=()=>{unlock();weather()};
+$("stop").onclick=()=>{on=false;hush();state("")};
+$("core").onclick=()=>{
+  if(rec)return;
+  unlock();hush();
+  const c=azure();if(!c)return;
+  rec=new SpeechSDK.SpeechRecognizer(c,SpeechSDK.AudioConfig.fromDefaultMicrophoneInput());
+  const done=()=>{rec.close();rec=null};
+  state("listen");
+  rec.recognizeOnceAsync(res=>{
+    done();
+    if(res.reason===SpeechSDK.ResultReason.RecognizedSpeech){state("");handle(res.text.replace(/[.?!]+$/,""))}
+    else state("","ვერ გავიგე. შეამოწმეთ მიკროფონი და გასაღები");
+  },()=>{done();state("","მიკროფონი ვერ ჩაირთო")});
+};
+
+$("f").onsubmit=e=>{e.preventDefault();const v=$("q").value.trim();if(v){$("q").value="";handle(v)}};
+document.querySelectorAll("[data-ask]").forEach(b=>b.onclick=()=>{show("home");ask(b.dataset.ask)});
+document.querySelectorAll("[data-min]").forEach(b=>b.onclick=()=>{const m=b.dataset.min;show("home");say("ტაიმერი ჩაირთო, "+m+" წუთი.");setTimeout(()=>say(cfg.name+", "+m+" წუთი გავიდა."),m*60000)});
+
+function drawTaught(){$("taught").replaceChildren(...taught.map((c,i)=>{const b=el("button",c.k+" → "+c.v+"  ✕","box");b.onclick=()=>{taught.splice(i,1);save("taught",taught);drawTaught()};return b}))}
+$("tf").onsubmit=e=>{e.preventDefault();const k=$("tk").value.trim(),v=$("tv").value.trim();if(!k||!v)return;taught.push({k,v});save("taught",taught);e.target.reset();drawTaught()};
+$("clear").onclick=()=>{hist=[];chat=[];save("hist",hist);$("log").replaceChildren();drawHist()};
+
+const paint=()=>document.documentElement.style.setProperty("--arc",cfg.color);
+for(const k of ["name","city","color","key","region","ai","pitch","rate","auto"]){$(k).value=cfg[k];$(k).onchange=()=>{cfg[k]=$(k).value.trim();save("cfg",cfg);paint()}}
+$("test").onclick=()=>speak(greet()+"ასე ჟღერს ჩემი ხმა.");
+
+let turn=0;
+function tick(){
+  $("clock").textContent=new Date().toLocaleTimeString("en-GB",{hour:"2-digit",minute:"2-digit"});
+  $("up").textContent=Math.floor((Date.now()-started)/60000);
+  if(battery)$("batt").textContent=Math.round(battery.level*100)+"%";
+  if(on&&+cfg.auto&&!document.hidden&&!rec&&!busy&&Date.now()-last>cfg.auto*60000){
+    const d=new Date();
+    const lines=["ახლა "+d.getHours()+" საათი და "+d.getMinutes()+" წუთია.",cfg.name+", წყალი ხომ არ დაგელიათ?","ცოტა ხნით ადექით და გაიარეთ.","აქ ვარ, თუ რამე დაგჭირდეთ."];
+    say(lines[turn++%lines.length]);
+  }
+}
+navigator.getBattery?.().then(b=>{battery=b;tick()}).catch(()=>{});
+paint();drawTaught();drawHist();state("");tick();setInterval(tick,5000);
+</script>
+</body>
+</html>
