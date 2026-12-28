@@ -42,7 +42,7 @@ label{display:flex;flex-direction:column;gap:4px;color:var(--mute)}
 </head>
 <body>
 <main>
-<header><span>გიორგი 2</span><span id="clock"></span></header>
+<header><span>გიორგი 3</span><span id="clock"></span></header>
 <nav id="nav" role="tablist"></nav>
 
 <section id="home">
@@ -60,6 +60,8 @@ label{display:flex;flex-direction:column;gap:4px;color:var(--mute)}
 </section>
 
 <section id="tools" hidden>
+<div class="box">აპები</div>
+<div class="row"><a class="box" href="https://www.tiktok.com" target="_blank" rel="noopener">TikTok</a><a class="box" href="https://www.youtube.com" target="_blank" rel="noopener">YouTube</a><a class="box" href="https://www.instagram.com" target="_blank" rel="noopener">Instagram</a><a class="box" href="https://www.facebook.com" target="_blank" rel="noopener">Facebook</a><a class="box" href="https://wa.me" target="_blank" rel="noopener">WhatsApp</a><a class="box" href="https://t.me" target="_blank" rel="noopener">Telegram</a><a class="box" href="https://www.google.com" target="_blank" rel="noopener">Google</a></div>
 <div class="box">ტაიმერი</div>
 <div class="row"><button data-min="1">1 წთ</button><button data-min="5">5 წთ</button><button data-min="10">10 წთ</button><button data-min="30">30 წთ</button></div>
 <div class="box">სწრაფი ბრძანებები</div>
@@ -177,11 +179,14 @@ async function weather(prefix=""){
     say(prefix+"ახლა "+t+" გრადუსია და "+sky+". დღის მაქსიმუმი "+Math.round(d.temperature_2m_max[0])+", მინიმუმი "+Math.round(d.temperature_2m_min[0])+" გრადუსი. ნალექის ალბათობა "+d.precipitation_probability_max[0]+" პროცენტია. "+(t<10?"თბილად ჩაიცვით.":t<20?"მსუბუქი ქურთუკი გამოგადგებათ.":"მსუბუქად ჩაიცვით."));
   }catch(e){say(prefix+"ამინდი ვერ მივიღე.")}
 }
+const apps=[[/ტიკ|tik/i,"TikTok","https://www.tiktok.com"],[/იუთუბ|youtube/i,"YouTube","https://www.youtube.com"],[/ინსტა|insta/i,"Instagram","https://www.instagram.com"],[/ფეისბუქ|facebook/i,"Facebook","https://www.facebook.com"],[/ვოტსაპ|ვაცაპ|whatsapp/i,"WhatsApp","https://wa.me"],[/ტელეგრამ|telegram/i,"Telegram","https://t.me"],[/გუგლ|google/i,"Google","https://www.google.com"]];
 function handle(raw){
   const text=raw.trim().replace(/^(გიორგი|ჯარვისი?|jarvis)[\s,!.]*/i,"");
   if(!text){say("გისმენთ.");return}
   const own=taught.find(c=>text.toLowerCase().includes(c.k.toLowerCase()));
   if(own){add(text,"me");if(own.v.startsWith("https://")){say("დააჭირეთ ბმულს.");link(own.v)}else say(own.v);return}
+  const app=apps.find(a=>a[0].test(text));
+  if(app&&/გახსენი|გამიხსენი|გახსნა|ჩართე|შედი/.test(text)){add(text,"me");say(app[1]+" მზადაა, დააჭირეთ ბმულს.");link(app[2]);return}
   ask(text);
 }
 
